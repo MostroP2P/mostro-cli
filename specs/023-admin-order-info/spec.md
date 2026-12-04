@@ -120,7 +120,9 @@ its own request.
 - **SC-002**: Every JSON outcome of the process tests validates against `docs/schemas/admin-order-info-v1.json`.
 - **SC-003**: With `ADMIN_NSEC` unset, the process exits 1 with `admin_key_missing`, the scripted relay records no connection and
   `MCLI_DIR` stays empty.
-- **SC-004**: A reply carrying a state this CLI does not know (`"a-state-added-later"`) is `ok` and shows that text.
+- **SC-004**: A reply carrying values this CLI does not know is `ok`, never an error: an order `status` or `side` it does not know
+  (`"a-status-added-later"`) is shown verbatim, and a hold invoice, payout or bond state, failure reason or kind that `mostro-core`
+  cannot name (`"a-state-added-later"`) is shown as `unknown` (D7).
 - **SC-005**: All constitution gates pass; the checked-in schemas match the generated ones.
 - **SC-006** (manual, regtest): against a real node built from mostro#1110, a solver's query returns the order's stored status and
   the hold invoice state its Lightning node reports.
