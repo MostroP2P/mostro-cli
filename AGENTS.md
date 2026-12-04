@@ -61,8 +61,7 @@ asks `release` (side from the local order row, same key, no request id; in `mess
 `admin order-info` ([spec 023](specs/023-admin-order-info/spec.md), mostro#1107) asks the node for the real state of any of its orders,
 signed with the `ADMIN_NSEC` key (the admin or a registered solver) and with no local identity; it is the first admin command with a
 typed outcome and `--output json` (output schema `docs/schemas/admin-order-info-v1.json`). Implemented and verified on Linux against the
-scripted node only, not on a real node; `mostro-core` is pinned by git revision to mostro-core#190 until it is released, which must be
-replaced before merging.
+scripted node only, not on a real node; `mostro-core` is the released `=0.17.5`.
 Continue from existing regression evidence and roadmap gates; do not restart or overwrite prior work.
 
 ## Current Code References

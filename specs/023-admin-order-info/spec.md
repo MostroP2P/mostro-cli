@@ -8,7 +8,7 @@
 
 **Status**: Implemented. FR-001 to FR-012 are verified on Linux against the scripted node; SC-006 was only partly observed by hand
 against a real regtest node on 2026-11-13: the order status matched the messages the node sent the parties, but the hold invoice
-state was not cross-checked with `lncli` (see task 9 for what it covered). The `mostro-core` pin by git revision is still in place. Progress is tracked only in [tasks.md](tasks.md).
+state was not cross-checked with `lncli` (see task 9 for what it covered). `mostro-core` is the released `=0.17.5`. Progress is tracked only in [tasks.md](tasks.md).
 
 **Input**: [MostroP2P/mostro#1107](https://github.com/MostroP2P/mostro/issues/1107). A solver or the admin of a node has no way to
 learn the real state of an order: the public order event only says `pending`, `in-progress`, `success` or `canceled`, and
@@ -18,8 +18,8 @@ order, from its database and from its Lightning node. This command asks for it.
 ## Dependencies
 
 - `mostro-core` with `Action::AdminOrderInfo` and `Payload::OrderInfo`
-  ([MostroP2P/mostro-core#190](https://github.com/MostroP2P/mostro-core/pull/190)). Until it is released the CLI pins that pull
-  request by git revision; the pin is replaced by the released version before this is merged.
+  ([MostroP2P/mostro-core#190](https://github.com/MostroP2P/mostro-core/pull/190)), released in 0.17.4. The CLI requires
+  `=0.17.5` from crates.io; it used a git revision of that pull request only until the release.
 - A node that answers the action ([MostroP2P/mostro#1110](https://github.com/MostroP2P/mostro/pull/1110)). An older node drops the
   request and the command ends with `reply_timeout`.
 

@@ -5333,7 +5333,8 @@ After merging specs 019, 020 and 021 into `main`, `cargo test --locked -- --list
   `integration_tests.rs`), the count of commands that wait for a reply (`cli::schema`), the legacy count of
   `every_legacy_command_rejects_json_before_any_effect`. No behaviour assertion of an existing command changed.
 - **Dependency**: `mostro-core` pinned by git revision to mostro-core#190 (0.17.3 plus the action and payload); the suite passed
-  unchanged on that pin before the command was added.
+  unchanged on that pin before the command was added. The pin was then replaced by the released `=0.17.5` from crates.io
+  (`Cargo.lock` changed for that package only), and the suite was run again on it.
 - **Evidence labels**: automated verification on Linux against the scripted node and loopback relays only.
 - **Manual observation** (2026-11-13, SC-006): a registered solver's key against a regtest `mostrod` built from mostro#1110. One
   buy order with maker and taker bonds was asked about twelve times, and the node's log shows each query answered with the status

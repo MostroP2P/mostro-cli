@@ -14,6 +14,7 @@ test-only files), measured as in [spec 022](../022-order-book-limit/plan.md#pull
 | Unit 3: human rendering | ~150 lines |
 
 The pull request stays a draft until `mostro-core` is released: the pin by git revision is replaced by the released version first.
+Done: `mostro-core` is now the released `=0.17.5` from crates.io.
 
 ## Unit 1: the `mostro-core` pin
 

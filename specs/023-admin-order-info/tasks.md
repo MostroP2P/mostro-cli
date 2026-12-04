@@ -27,7 +27,8 @@ authorization. The pull request stays under 1,500 production lines ([plan.md](pl
 
 ## Before Merging
 
-- [ ] Replace the `mostro-core` git pin by the released version.
+- [x] Replace the `mostro-core` git pin by the released version: `=0.17.5` from crates.io, `Cargo.lock` changed for that
+  package only.
 
 ## After The Pull Request
 
