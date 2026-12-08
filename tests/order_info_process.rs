@@ -20,8 +20,8 @@ use mostro_core::prelude::{
     unwrap_incoming, wrap_message_with, Action, Message, Payload, Transport, WrapOptions,
 };
 use nostr_sdk::prelude::{
-    Client, ClientNotification, Event, Filter, Keys, Kind, LocalRelay, MachineReadablePrefix,
-    WritePolicy, WritePolicyResult,
+    Client, ClientNotification, Event, EventBuilder, Filter, FinalizeEvent, Keys, Kind, LocalRelay,
+    MachineReadablePrefix, Tag, WritePolicy, WritePolicyResult,
 };
 use serde_json::{json, Value};
 use sqlx::sqlite::SqliteConnectOptions;
@@ -1528,6 +1528,92 @@ async fn failures_before_any_request_are_stable_and_leave_no_trace() {
             case.label
         );
     }
+}
+
+// Each version is held in a signed info event on the existing local relay.
+fn advertised_protocol(node: &Keys, version: Option<&str>) -> Event {
+    let mut tag = vec!["protocol_version"];
+    tag.extend(version);
+    let info = info_event(node, None, None, None, None);
+    EventBuilder::new(info.kind, "")
+        .tags(info.tags.iter().cloned().chain([Tag::parse(tag).unwrap()]))
+        .finalize(node)
+        .unwrap()
+}
+
+#[tokio::test]
+async fn unsupported_advertisements_stop_the_exchange_before_publication() {
+    for version in [Some("3"), Some("256"), Some("two"), Some(""), None] {
+        let bin = bin_in(
+            world(
+                |node| Some(advertised_protocol(node, version)),
+                always_orders(Vec::new()),
+            )
+            .await,
+            Store::Valid,
+        )
+        .await;
+        let ids = [text(1)];
+        let run = bin.run(&info_args(&["--output", "json"], &ids)).await;
+        let outcome = document(&run);
+        let publications = bin.world.requests.load(Ordering::SeqCst);
+        assert_eq!(
+            (outcome["error"]["code"].as_str(), publications),
+            (Some("protocol_unsupported"), 0),
+            "advertised {version:?}; expected an error and zero publications"
+        );
+        assert_eq!(run.code(), Some(1));
+        assert_eq!(outcome["meta"]["publication"], "not_attempted");
+        bin.assert_untouched("unsupported protocol");
+
+        let run = bin
+            .run(&info_args(
+                &["--transport", "nip44", "--output", "json"],
+                &ids,
+            ))
+            .await;
+        assert_eq!(run.code(), Some(0), "explicit transport: {version:?}");
+        assert_eq!(bin.world.requests.load(Ordering::SeqCst), 1);
+    }
+}
+
+#[tokio::test]
+async fn unsupported_advertisements_stop_legacy_startup_but_an_override_works() {
+    for version in [Some("3"), Some("two"), None] {
+        let bin = bin_in(
+            world(|node| Some(advertised_protocol(node, version)), silent()).await,
+            Store::Valid,
+        )
+        .await;
+        let run = bin.run(&["listdisputes"]).await;
+        assert_eq!(run.code(), Some(1), "advertised {version:?}");
+        assert!(
+            run.stderr_text().contains("does not support"),
+            "{}",
+            run.stderr_text()
+        );
+        let run = bin.run(&["--transport", "nip44", "listdisputes"]).await;
+        assert_eq!(run.code(), Some(0), "{}", run.stderr_text());
+    }
+}
+
+#[tokio::test]
+async fn missing_protocol_tag_preserves_the_nip44_default() {
+    let bin = bin_in(
+        world(
+            |node| Some(info_event(node, None, None, None, None)),
+            always_orders(Vec::new()),
+        )
+        .await,
+        Store::Valid,
+    )
+    .await;
+    let run = bin.run(&["listdisputes"]).await;
+    assert_eq!(run.code(), Some(0), "{}", run.stderr_text());
+    let ids = [text(1)];
+    let run = bin.run(&info_args(&["--output", "json"], &ids)).await;
+    assert_eq!(run.code(), Some(0), "{}", run.stderr_text());
+    assert_eq!(bin.world.requests.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

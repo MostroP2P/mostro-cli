@@ -62,6 +62,8 @@ mod reply;
 mod send_msg;
 pub mod watch;
 
+pub(crate) use node_info::{probe as probe_node_info, AdvertisedProtocol};
+
 pub use exchange::{exchange, ExchangeFailure, ExchangeLimits, Exchanged, Expect, Outbound};
 pub use node_info::{Lane, AUTO_POW_CEILING};
 pub(crate) use orders::{order_book_filter, reduce_orders, seven_day_filter};

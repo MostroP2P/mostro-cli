@@ -1,17 +1,18 @@
 use anyhow::{anyhow, Result};
-use log::{info, warn};
+use log::info;
 use nostr_sdk::prelude::{Client, Keys, PublicKey};
 use pretty_env_logger::init as init_logger;
 use sqlx::SqlitePool;
 use std::env::set_var;
 use std::str::FromStr;
+use std::time::Duration;
 
 use super::args::Cli;
 use super::commands::Commands;
 use crate::db::{connect, User};
+use crate::msg::{probe_node_info, AdvertisedProtocol};
 use crate::settings::{configured_config, install, var};
 use crate::util::connect_nostr;
-use crate::util::events::fetch_protocol_version_with;
 use crate::util::messaging::parse_transport_env;
 
 #[derive(Debug)]
@@ -186,22 +187,32 @@ async fn resolve_transport(client: &Client, mostro_pubkey: PublicKey) -> Result<
             return Ok(());
         }
     }
-    match fetch_protocol_version_with(client.clone(), mostro_pubkey).await {
-        Some(2) => {
+    const INFO_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+    match probe_node_info(client, mostro_pubkey, INFO_PROBE_TIMEOUT)
+        .await
+        .protocol_version
+    {
+        AdvertisedProtocol::Version(2) => {
             set_var("TRANSPORT", "nip44");
             info!("Transport: nip44 (auto-detected protocol v2)");
         }
-        Some(1) => {
+        AdvertisedProtocol::Version(1) => {
             return Err(anyhow!(
                 "This Mostro instance speaks protocol v1 (gift wrap), which this CLI no longer supports. \
                  Use a v2 node (protocol_version=2 / nip44)."
             ));
         }
-        Some(other) => {
-            set_var("TRANSPORT", "nip44");
-            warn!("Node advertised unknown protocol_version={other}; defaulting to nip44");
+        AdvertisedProtocol::Version(other) => {
+            return Err(anyhow!(
+                "This Mostro instance speaks protocol v{other}, which this CLI does not support."
+            ));
         }
-        None => {
+        AdvertisedProtocol::Malformed => {
+            return Err(anyhow!(
+                "This Mostro instance advertised an invalid protocol_version, which this CLI does not support."
+            ));
+        }
+        AdvertisedProtocol::Absent => {
             set_var("TRANSPORT", "nip44");
             info!(
                 "Could not detect node transport (no kind-38385 protocol_version tag); \

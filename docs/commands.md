@@ -21,7 +21,8 @@ settable via the matching env var, and `-m`, `-r`, `-p` and `-t` also through th
   (protocol v2, signed kind 14) is supported.
   **Optional**: when omitted, the CLI auto-detects it at startup from the node's
   `protocol_version` tag on its kind-38385 info event (a node that advertises
-  nothing is treated as `nip44`). A v1 node is an error. `order chat` and `order watch` do not read it: they talk to relays, never
+  nothing is treated as `nip44`). An unsupported version, including v1, or a
+  malformed version tag is an error unless transport is explicitly configured. `order chat` and `order watch` do not read it: they talk to relays, never
   to the node.
 - `-v, --verbose`: enable info-level logging (also surfaces the resolved transport).
 - `--reply-timeout <SECONDS>` (spec 016): how long to wait for the node's reply, 5 to 300 seconds, default 15; accepted before, between or
