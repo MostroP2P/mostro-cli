@@ -7,7 +7,7 @@
 
 This is the client-side counterpart to the daemon's transport spec. The CLI
 speaks protocol **v2**: signed kind-`14` events with NIP-44 encrypted content.
-A v1 node is an error at startup.
+An unsupported or malformed advertised version is an error in auto mode.
 
 ## 1. Why
 
@@ -78,13 +78,14 @@ unwrap_chat_message}` instead of this dispatcher.
 
 ## 5. Capability auto-detection
 
-`events::fetch_protocol_version_with` reads the node's `protocol_version` tag
-from its kind-38385 info event. `init_context` → `resolve_transport` runs it
-once at startup when `--transport` / `TRANSPORT` is unset:
+The startup resolver and structured request exchange share a parser for the
+node's `protocol_version` tag from its newest kind-38385 info event:
 
 - `2` / absent / unreachable → `TRANSPORT=nip44`
-- `1` → error (v1 node)
-- An explicit `--transport` is authoritative and skips the probe.
+- `1`, any other unsupported version, or a present but malformed tag → error
+  before publishing a request (`protocol_unsupported` in structured output).
+- An explicit `--transport` or `TRANSPORT` skips the version check; structured
+  requests may still probe for proof-of-work requirements.
 
 `resolve_transport` logs the active transport and how it was chosen
 (`explicit` / `auto-detected protocol v2` / default fallback) at `info`

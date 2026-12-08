@@ -2,8 +2,8 @@
 //! best-effort basis: its protocol version and the proof of work it expects,
 //! and from that the work a request is mined with.
 //!
-//! A missing, late or malformed event is not an error; the exchange then
-//! proceeds with the defaults, as the legacy commands do.
+//! A missing event or advertisement uses the default transport. A present
+//! but unsupported or malformed version is not the same as a missing tag.
 
 use std::time::Duration;
 
@@ -30,9 +30,34 @@ pub enum Lane {
     FirstContact,
 }
 
+/// Keep an omitted version separate from an explicit, unusable version.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct NodeInfo {
-    pub protocol_version: Option<u8>,
+pub(crate) enum AdvertisedProtocol {
+    #[default]
+    Absent,
+    Version(u64),
+    Malformed,
+}
+
+impl AdvertisedProtocol {
+    fn from_event(event: &Event) -> Self {
+        let Some(tag) = event
+            .tags
+            .iter()
+            .find(|tag| tag.as_slice().first().map(String::as_str) == Some("protocol_version"))
+        else {
+            return Self::Absent;
+        };
+        match tag.as_slice().get(1).and_then(|s| s.trim().parse().ok()) {
+            Some(version) => Self::Version(version),
+            None => Self::Malformed,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct NodeInfo {
+    pub protocol_version: AdvertisedProtocol,
     /// Work expected on any event.
     pub pow: Option<u8>,
     /// Work expected on a first contact from a key the node has not seen.
@@ -53,16 +78,18 @@ impl NodeInfo {
             read_info_tag_from_event(event, name).and_then(|value| value.trim().parse::<u8>().ok())
         };
         Self {
-            protocol_version: number("protocol_version"),
+            protocol_version: AdvertisedProtocol::from_event(event),
             pow: number("pow"),
             pow_first_contact: number("pow_first_contact"),
         }
     }
 
-    /// Protocol 1 (gift wrap) is no longer spoken. Version 2, another number or
-    /// no advertisement all mean the NIP-44 transport.
+    /// Without an advertisement the CLI falls back to its only transport.
     pub(super) fn protocol_unsupported(&self) -> bool {
-        self.protocol_version == Some(1)
+        !matches!(
+            self.protocol_version,
+            AdvertisedProtocol::Absent | AdvertisedProtocol::Version(2)
+        )
     }
 
     /// The work the node expects on `lane`, when it advertises any. A first
@@ -98,7 +125,7 @@ pub(super) fn work_to_mine(configured: u8, required: Option<u8>) -> Result<u8, P
 
 /// Read the node's info event within `budget`; anything that goes wrong is
 /// "nothing known".
-pub(super) async fn probe(client: &Client, node: PublicKey, budget: Duration) -> NodeInfo {
+pub(crate) async fn probe(client: &Client, node: PublicKey, budget: Duration) -> NodeInfo {
     let filter = Filter::new()
         .author(node)
         .kind(Kind::Custom(NOSTR_INFO_EVENT_KIND));
@@ -139,7 +166,7 @@ mod tests {
         assert_eq!(
             info,
             NodeInfo {
-                protocol_version: Some(2),
+                protocol_version: AdvertisedProtocol::Version(2),
                 pow: Some(8),
                 pow_first_contact: Some(12)
             }
@@ -147,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_known_is_not_an_error() {
+    fn malformed_protocol_is_distinct_from_missing_pow_or_a_missing_event() {
         assert_eq!(NodeInfo::from_events([]), NodeInfo::default());
         let broken = info(
             1,
@@ -157,19 +184,27 @@ mod tests {
                 ("pow_first_contact", ""),
             ],
         );
-        assert_eq!(NodeInfo::from_events([&broken]), NodeInfo::default());
+        assert_eq!(
+            NodeInfo::from_events([&broken]),
+            NodeInfo {
+                protocol_version: AdvertisedProtocol::Malformed,
+                ..NodeInfo::default()
+            }
+        );
         let nothing = NodeInfo::default();
         assert!(!nothing.protocol_unsupported());
         assert_eq!(nothing.required(Lane::FirstContact), None);
     }
 
     #[test]
-    fn only_protocol_one_is_unsupported() {
+    fn only_v2_and_absent_are_accepted_in_auto_mode() {
         for (version, unsupported) in [
-            (Some(1), true),
-            (Some(2), false),
-            (Some(3), false),
-            (None, false),
+            (AdvertisedProtocol::Version(1), true),
+            (AdvertisedProtocol::Version(2), false),
+            (AdvertisedProtocol::Version(3), true),
+            (AdvertisedProtocol::Version(256), true),
+            (AdvertisedProtocol::Malformed, true),
+            (AdvertisedProtocol::Absent, false),
         ] {
             let info = NodeInfo {
                 protocol_version: version,
