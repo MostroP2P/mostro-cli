@@ -4863,7 +4863,7 @@ mod source_boundaries {
             &[
                 ("cli/get_dm_user.rs", 1),
                 ("msg/node_info.rs", 1),
-                ("util/events.rs", 8),
+                ("util/events.rs", 7),
             ],
         ),
         (
